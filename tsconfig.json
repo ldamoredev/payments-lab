@@ -1,0 +1,19 @@
+{
+  // One typecheck pass over the whole monorepo. No project references on purpose:
+  // internal packages export TypeScript source directly (see any packages/*/package.json),
+  // and composite projects insist on consuming built .d.ts from a referenced outDir.
+  // For a repo this size, `tsc --noEmit` over everything is faster to run and much
+  // faster to reason about than a reference graph.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "@payments-lab/db": ["db/src/index.ts"],
+      "@payments-lab/money": ["packages/money/src/index.ts"],
+      "@payments-lab/testing": ["packages/testing/src/index.ts"]
+    }
+  },
+  "include": ["apps/**/*.ts", "packages/**/*.ts", "db/**/*.ts", "scripts/**/*.ts", "vitest.config.ts"],
+  "exclude": ["node_modules", "**/dist"]
+}

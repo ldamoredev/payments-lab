@@ -1,0 +1,8 @@
+{
+  "name": "@payments-lab/money",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Money value object. Integer minor units, currency in the type. Implemented in S1.",
+  "main": "src/index.ts",
+  "types": "src/index.ts"
+}

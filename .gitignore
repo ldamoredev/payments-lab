@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+.env
+.env.local
+
+.idea/
+.vscode/
+.DS_Store
+
+# Local volumes mounted by docker compose, if any are ever bind-mounted.
+.data/

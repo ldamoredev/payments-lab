@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+
+    // "strict" is the floor, not the ceiling. These four are the ones that
+    // actually catch bugs in money code:
+    //   noUncheckedIndexedAccess  -> arr[i] is T | undefined. Matters a lot in
+    //                                allocate() in S1, where an off-by-one on a
+    //                                ratio vector would otherwise be silent.
+    //   exactOptionalPropertyTypes -> `{ x?: number }` cannot be set to undefined
+    //                                explicitly. Stops "I meant absent" bugs.
+    //   noImplicitReturns          -> every branch returns, or none does.
+    //   useUnknownInCatchVariables -> catch (e) is unknown, forcing a narrow.
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitReturns": true,
+    "exactOptionalPropertyTypes": true,
+    "useUnknownInCatchVariables": true,
+    "forceConsistentCasingInFileNames": true,
+
+    // NestJS DI reads parameter types at runtime from the metadata the compiler
+    // emits here. Without emitDecoratorMetadata, constructor injection resolves
+    // to `Object` and Nest cannot build the container.
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+
+    "sourceMap": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  }
+}

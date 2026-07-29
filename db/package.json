@@ -1,0 +1,14 @@
+{
+  "name": "@payments-lab/db",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Plain-SQL migration runner and migration files. No ORM, ever.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "pg": "8.22.0"
+  },
+  "devDependencies": {
+    "@types/pg": "8.20.0"
+  }
+}

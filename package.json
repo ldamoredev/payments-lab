@@ -1,0 +1,36 @@
+{
+  "name": "payments-lab",
+  "version": "0.0.0",
+  "private": true,
+  "type": "commonjs",
+  "packageManager": "pnpm@10.6.5",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:integration": "vitest run --project integration",
+    "test:coverage": "vitest run --coverage",
+    "start:api": "pnpm --filter @payments-lab/payments-api run start:dev",
+    "migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
+    "compose:up": "docker compose -f deploy/compose/docker-compose.yml up -d",
+    "compose:down": "docker compose -f deploy/compose/docker-compose.yml down",
+    "compose:nuke": "docker compose -f deploy/compose/docker-compose.yml down -v",
+    "compose:logs": "docker compose -f deploy/compose/docker-compose.yml logs -f"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  },
+  "devDependencies": {
+    "@payments-lab/db": "workspace:*",
+    "@types/node": "22.20.1",
+    "@vitest/coverage-v8": "4.1.10",
+    "tsx": "4.23.1",
+    "typescript": "5.9.3",
+    "vitest": "4.1.10"
+  }
+}

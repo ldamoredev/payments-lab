@@ -1,0 +1,17 @@
+{
+  "name": "@payments-lab/testing",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Testcontainers helpers and fault-injection utilities shared by every slice.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "@payments-lab/db": "workspace:*",
+    "@testcontainers/postgresql": "12.0.4",
+    "pg": "8.22.0",
+    "testcontainers": "12.0.4"
+  },
+  "devDependencies": {
+    "@types/pg": "8.20.0"
+  }
+}

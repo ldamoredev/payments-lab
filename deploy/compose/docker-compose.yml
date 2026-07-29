@@ -1,0 +1,110 @@
+# Local development stack for payments-lab.
+#
+# Run from the repo root:
+#   pnpm compose:up      # start everything, detached
+#   pnpm compose:logs    # follow logs
+#   pnpm compose:down    # stop, keep data
+#   pnpm compose:nuke    # stop and delete volumes
+#
+# NOTE: integration tests do NOT use this stack. They spin up their own throwaway
+# containers via Testcontainers, so a broken local stack can never make a test pass
+# or fail for the wrong reason. This stack is for running the apps by hand.
+
+name: payments-lab
+
+services:
+  postgres:
+    image: postgres:17.10-alpine
+    container_name: payments-lab-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: payments
+      POSTGRES_PASSWORD: payments
+      POSTGRES_DB: payments
+      # Deterministic collation so ORDER BY behaves the same here and in CI.
+      POSTGRES_INITDB_ARGS: '--locale=C --encoding=UTF8'
+    command:
+      - postgres
+      # Logical decoding is what Debezium reads in the S4 CDC design and what the
+      # read replica of S9 needs. Turning it on now avoids a restart mid-slice.
+      - -c
+      - wal_level=logical
+      - -c
+      - max_wal_senders=10
+      - -c
+      - max_replication_slots=10
+      # Log every statement slower than 200ms. S9/S10 need this to have numbers
+      # to point at instead of opinions.
+      - -c
+      - log_min_duration_statement=200
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U payments -d payments']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  redis:
+    image: redis:8.6.5-alpine
+    container_name: payments-lab-redis
+    restart: unless-stopped
+    # appendonly keeps the idempotency dedup keys of S3 across a restart.
+    # Redis is still never the source of truth for anything monetary.
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redpanda:
+    image: redpandadata/redpanda:v26.1.14
+    container_name: payments-lab-redpanda
+    restart: unless-stopped
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --default-log-level=warn
+      # Two listeners: `internal` for containers on this network, `external` for
+      # processes on the host. A single listener cannot advertise a hostname that
+      # resolves correctly from both sides.
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:19092
+    ports:
+      - '19092:19092' # Kafka API, from the host
+      - '9644:9644' # Admin API / metrics
+      - '18081:8081' # Schema Registry
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    healthcheck:
+      test: ['CMD-SHELL', 'rpk cluster health | grep -q "Healthy:.*true"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  jaeger:
+    image: jaegertracing/jaeger:2.20.0
+    container_name: payments-lab-jaeger
+    restart: unless-stopped
+    ports:
+      - '16686:16686' # UI
+      - '4317:4317' # OTLP gRPC
+      - '4318:4318' # OTLP HTTP
+    # Default image config is all-in-one with in-memory storage. Traces are lost
+    # on restart, which is fine: S8 needs to look at one trace, not keep history.
+
+volumes:
+  postgres-data:
+  redis-data:
+  redpanda-data:
