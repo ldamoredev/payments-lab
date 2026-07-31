@@ -1,16 +1,16 @@
 import { UnknownCurrencyError } from './errors';
 
 /**
- * ISO 4217 currency code -> exponent (how many decimal digits the minor unit has).
+ * ISO 4217 code -> exponent (decimal digits in the minor unit).
  *
  * The exponent is the whole reason this table exists. "Two decimals" is a habit,
  * not a rule: JPY has none, KWD has three. Any code that hardcodes 100 as the
  * scale is wrong for a third of the planet, and it is wrong silently.
  *
- * Only currencies this lab actually exercises. Adding one is a one-line change;
- * guessing an exponent is not, so the list stays short and correct.
+ * Only the currencies this lab actually exercises. Adding one is a one-line
+ * change; guessing an exponent is not, so the list stays short and correct.
  */
-export const CURRENCY_EXPONENTS = {
+const EXPONENTS = {
   ARS: 2,
   BRL: 2,
   EUR: 2,
@@ -26,32 +26,76 @@ export const CURRENCY_EXPONENTS = {
   TND: 3,
 } as const;
 
-export type CurrencyCode = keyof typeof CURRENCY_EXPONENTS;
-
-export const CURRENCY_CODES = Object.keys(CURRENCY_EXPONENTS) as readonly CurrencyCode[];
-
-export function isCurrencyCode(value: unknown): value is CurrencyCode {
-  return typeof value === 'string' && Object.hasOwn(CURRENCY_EXPONENTS, value);
-}
+export type CurrencyCode = keyof typeof EXPONENTS;
 
 /**
- * The boundary check. Inside the domain a currency is a `CurrencyCode`; outside
- * (a `CHAR(3)` column, a JSON body, an env var) it is an unvalidated string, and
- * every one of those crossings has to come through here.
+ * A currency, with the one behaviour that matters: it knows its own scale.
+ *
+ * Instances are interned — `Currency.of('USD')` always returns the same object —
+ * so identity comparison is safe and there is no way to end up with two USDs that
+ * disagree about the exponent. The constructor is private for the same reason:
+ * every currency in the system came from this table.
+ *
+ * The code is also a type parameter, which is what lets `Money<'USD'>` and
+ * `Money<'ARS'>` be different types rather than the same type with a different
+ * string in it.
  */
-export function assertCurrencyCode(value: unknown): CurrencyCode {
-  if (!isCurrencyCode(value)) {
-    throw new UnknownCurrencyError(value);
+export class Currency<C extends CurrencyCode = CurrencyCode> {
+  private static readonly interned = new Map<CurrencyCode, Currency>();
+
+  /** Minor units in one major unit. USD -> 100n, JPY -> 1n, KWD -> 1000n. */
+  readonly scale: bigint;
+
+  private constructor(
+    readonly code: C,
+    readonly exponent: number,
+  ) {
+    this.scale = 10n ** BigInt(exponent);
+    Object.freeze(this);
   }
-  return value;
-}
 
-/** Decimal digits in the minor unit. USD -> 2, JPY -> 0, KWD -> 3. */
-export function exponentOf(currency: CurrencyCode): number {
-  return CURRENCY_EXPONENTS[currency];
-}
+  static of<C extends CurrencyCode>(code: C): Currency<C> {
+    const cached = Currency.interned.get(code);
+    if (cached !== undefined) {
+      // Safe by construction: the map is only ever written below, keyed by the
+      // very code the instance carries.
+      return cached as Currency<C>;
+    }
 
-/** Minor units in one major unit. USD -> 100n, JPY -> 1n, KWD -> 1000n. */
-export function scaleOf(currency: CurrencyCode): bigint {
-  return 10n ** BigInt(CURRENCY_EXPONENTS[currency]);
+    if (!Currency.supports(code)) {
+      throw new UnknownCurrencyError(code);
+    }
+
+    const created = new Currency(code, EXPONENTS[code]);
+    Currency.interned.set(code, created);
+    return created as Currency<C>;
+  }
+
+  /**
+   * The boundary constructor. Inside the domain a currency is a `Currency`;
+   * outside — a `CHAR(3)` column, a JSON body, a message header — it is an
+   * unvalidated `unknown`, and every one of those crossings comes through here.
+   */
+  static parse(value: unknown): Currency {
+    if (!Currency.supports(value)) {
+      throw new UnknownCurrencyError(value);
+    }
+    return Currency.of(value);
+  }
+
+  static supports(value: unknown): value is CurrencyCode {
+    return typeof value === 'string' && Object.hasOwn(EXPONENTS, value);
+  }
+
+  static all(): readonly Currency[] {
+    return Object.keys(EXPONENTS).map((code) => Currency.of(code as CurrencyCode));
+  }
+
+  equals(other: Currency): boolean {
+    return this.code === other.code;
+  }
+
+  toString(): string {
+    return this.code;
+  }
 }

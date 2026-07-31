@@ -20,20 +20,23 @@ number of transactions in a month.
 
 **A `Money` is always a whole number of minor units.** There is no "unrounded money"
 type, so the question "round at each step or at the end" is answered structurally:
-rounding happens at the exact moment a fraction is created, which is inside `multiply`
-when the factor is a `Rate`, and nowhere else.
+rounding happens at the exact moment a fraction is created, which is inside
+`Money#multiply` when the factor is a `Rate`, and nowhere else.
 
 **The escape hatch is composing the factors, not deferring the rounding.** A `Rate` is
-an exact rational (`295/10000`, never the float `0.0295`), and `composeRates(a, b)`
-multiplies rates without rounding. A chain of fees is therefore expressed as one
-composed rate applied once, which gives "round at the end" semantics while keeping every
-intermediate value a legal amount of money.
+an exact rational (`295/10000`, never the float `0.0295`), and `Rate#times` multiplies
+rates without rounding. A chain of fees is therefore expressed as one composed rate
+applied once, which gives "round at the end" semantics while keeping every intermediate
+value a legal amount of money. The difference is not theoretical: on USD 11.30 a 2.95%
+fee followed by a 1.5% cut rounds to 0 stepwise and to 1 composed, because the discarded
+0.335 was what pushed the real result over the halfway mark. There is a test on that
+exact amount.
 
-**Ties go to the even neighbour (`half-even`) by default.** `half-up` and
-`toward-zero` are available per call, and the mode is an explicit argument — never a
-global setting.
+**Ties go to the even neighbour (`RoundingMode.halfEven`) by default.** `halfUp` and
+`towardZero` are available per call. The mode is an explicit argument and a polymorphic
+strategy object — never a global setting, and never a `switch` that call sites reach into.
 
-**`allocate` does not round at all.** It truncates every share toward zero and then
+**`Money#allocate` does not round at all.** It truncates every share toward zero and then
 distributes the leftover minor units one at a time, so the parts sum to exactly the
 original amount, always. That property is tested with `fast-check` and is the reason
 this operation is not built out of `multiply`.
@@ -48,7 +51,7 @@ system where the invariant is "postings sum to zero", an amount that is not yet 
 minor unit cannot be a posting, so allowing it in the domain buys nothing and costs a
 whole second type.
 
-**`half-up` as the default** ("round half away from zero"). It is what a human expects
+**`halfUp` as the default** ("round half away from zero"). It is what a human expects
 and what fee agreements are usually written in. Rejected as the *default* because it is
 biased: every tie moves away from zero, so across millions of fee calculations the error
 accumulates in one direction instead of cancelling. It stays available for the cases
@@ -73,5 +76,7 @@ expression, which is unreviewable and untestable in parallel.
   fair across repeated splits is not, and would need persisted state, which a value
   object must not have.
 - Only three rounding modes exist. `ceil`/`floor` for negative amounts are not
-  expressible; if a slice needs them, they get added with a test, not by extending the
-  enum "just in case".
+  expressible; if a slice needs one, it is a new `RoundingMode` subclass with a test,
+  not a mode added to an enum "just in case". Because the modes are classes and not a
+  `switch`, adding one touches no existing code — which is the only reason the list is
+  allowed to be this short.

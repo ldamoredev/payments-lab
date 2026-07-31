@@ -7,7 +7,7 @@ prueba del pizarrón
 
 ## Slices cerrados
 - [x] S0 — andamio (1 sesión) — artefacto: no aplica, es infra
-- [x] S1 — money (1 sesión) — artefacto: sí, `docs/slices/S1-money.md` + ADR 0001 y 0002
+- [x] S1 — money (1 sesión) — artefacto: sí, `docs/slices/S1-money.md` + ADR 0001, 0002 y 0003
 - [ ] S2 — ledger de doble entrada
 - [ ] S3 — idempotency keys
 - [ ] S4 — transactional outbox
@@ -21,6 +21,16 @@ ritmo no llegaba ni a la mitad del Tier 1. Lo que reemplaza a la regla es el cri
 cierre: **prueba del pizarrón** (dibujar y explicar el slice en 90 segundos sin mirar el
 código) + explicación con dos alternativas antes del código + ADR + artefacto de
 entrevista. Actualizado en `PROMPT-MAESTRO.md` §1, `CLAUDE.md` y `AGENTS.md`.
+
+## Decisiones cerradas en esta sesión
+- **El dominio se escribe orientado a objetos, no funcional.** La primera versión de
+  `packages/money` salió como módulo de funciones sueltas, siguiendo `dinero.js` v2 (la
+  referencia que nombra el contrato para S1). Se reescribió a clases: `Money`, `Currency`,
+  `Rate`, `RoundingMode`. Motivo: el resto del repo es tres capas con value objects, y el
+  tipo del que dependen todos los slices siguientes no puede estar en otro paradigma.
+  Bonus no esperado: con métodos, `usd.add(ars)` no compila **sin** el truco de
+  `NoInfer<>` que hacía falta con funciones. **Vale para todos los slices que vienen.**
+  ADR 0003.
 
 ## Decisiones abiertas
 - **TypeScript 5.9.3 vs 7.0.2.** Pinneé 5.9.3. TS 7 (compilador nativo en Go) es `latest`
@@ -62,18 +72,19 @@ entrevista. Actualizado en `PROMPT-MAESTRO.md` §1, `CLAUDE.md` y `AGENTS.md`.
   flag al proceso hijo). Ruido cosmético, no lo toqué.
 
 ### De S1
-- **`Money` no es serializable a JSON.** `JSON.stringify` tira `TypeError` sobre un
-  `bigint`. La frontera HTTP y la del broker tienen que convertir a mano
-  (`toMinorUnitsString` + campo `currency` aparte). Es el costo consciente del ADR 0001
-  y se paga en los DTOs de S3.
+- **`Money` serializa bien, pero `money.amount` no.** La clase tiene `toJSON()`, así que
+  un `Money` adentro de un body sale como `{"amount":"1234","currency":"USD"}`. Lo que
+  sigue roto es agarrar el campo por afuera: `JSON.stringify({ total: money.amount })`
+  tira `TypeError` y nada lo impide. Costo consciente del ADR 0001.
 - **Nada valida que el monto entre en un `BIGINT` de Postgres** (±9,22·10¹⁸). En memoria
   un `bigint` no desborda; el `INSERT` de S2 sí. El chequeo va en la columna, no en el
   value object, pero todavía no está escrito.
 - **El modo de redondeo no queda registrado en ningún lado.** Dos corridas con modos
   distintos producen postings distintos y el ledger no los distingue. Si S13 tiene que
   reconstruir una disputa de fees, el modo tiene que ser parte de la regla persistida.
-- **Aplicar dos `Rate` seguidos redondea dos veces** y el tipo no lo impide.
-  `composeRates` es la salida, pero es una convención, no una garantía. ADR 0002.
+- **Aplicar dos `Rate` seguidos redondea dos veces** y el tipo no lo impide. `Rate#times`
+  es la salida, pero es una convención, no una garantía. Hay un test con el caso concreto
+  (USD 11.30, 2.95% y después 1.5%: da 0 paso a paso y 1 componiendo). ADR 0002.
 - **`allocate` reparte el resto siempre a los primeros.** Determinístico (necesario para
   que un retry produzca los mismos postings), injusto entre repartos repetidos. Rotar
   requeriría estado persistido y un value object no lo puede tener.

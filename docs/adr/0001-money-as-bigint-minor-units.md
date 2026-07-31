@@ -15,10 +15,12 @@ it is the first addition anyone performs.
 
 ## Decision
 
-`Money` is `{ amount: bigint; currency: CurrencyCode }`, where `amount` counts **minor
-units** (cents, fils, yen) and the currency's ISO 4217 exponent says how many decimal
-digits that implies. The object is frozen. The currency is a *type parameter*, so
-`add(usd, ars)` is a compile error and not just a runtime one.
+`Money` is a class holding `amount: bigint` and `currency: Currency`, where `amount`
+counts **minor units** (cents, fils, yen) and the currency's ISO 4217 exponent says how
+many decimal digits that implies. Instances are frozen and the constructor is private,
+so every amount in the system came through a factory that validated it. The currency
+code is a *type parameter*, so `usd.add(ars)` is a compile error and not just a runtime
+one. (Class rather than module of functions: ADR 0003.)
 
 `bigint` rather than `number` for the amount:
 
@@ -31,7 +33,7 @@ digits that implies. The object is frozen. The currency is a *type parameter*, s
   A representation that is only correct for individual rows is not correct.
 - `bigint` arithmetic is exact by construction, so there is no operation in the package
   that can silently lose precision. Rounding happens in exactly one place
-  (`divideRounded`), which is what makes ADR 0002 possible at all.
+  (`RoundingMode#divide`), which is what makes ADR 0002 possible at all.
 
 ## Alternatives considered
 
@@ -58,10 +60,12 @@ normaliser everyone must remember to call.
 
 ## Consequences
 
-- **`JSON.stringify` throws on a `bigint`.** This is now a known, unavoidable cost:
-  serialisation to HTTP and to the broker must be explicit (`toMinorUnitsString`, plus
-  a separate currency field). Painful, but it makes the boundary visible instead of
-  letting a float escape into a JSON body. The API DTOs in S3 carry the cost.
+- **`JSON.stringify` throws on a raw `bigint`.** `Money` carries a `toJSON()` that
+  serialises to `{ amount: '1234', currency: 'USD' }` — minor units as a *string*, never
+  a decimal number — so a `Money` inside a response body is safe. What is still unsafe
+  is reaching past the object: `JSON.stringify({ total: money.amount })` throws, and
+  nothing prevents it. The rule is that the wire format is exactly as exact as the
+  in-memory one, and the boundary stays visible instead of letting a float escape.
 - `bigint` cannot express a fraction, so any proportional operation must state its
   rounding policy. That is ADR 0002, and it exists *because* of this decision.
 - Nothing guards against an amount larger than Postgres's `BIGINT` range (±9.22·10¹⁸).
