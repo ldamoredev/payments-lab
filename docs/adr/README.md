@@ -17,5 +17,6 @@ Status: proposed | accepted | superseded by NNNN
 ## Consequences
 ```
 
-**These are written by Lautaro, never by an agent.** An ADR written by an agent is a
-decision that was not made.
+An ADR states the decision and, above all, **what it cost**. The "Alternatives
+considered" section is the one that gets used in an interview: a decision without a
+discarded alternative is not a decision, it is a default.

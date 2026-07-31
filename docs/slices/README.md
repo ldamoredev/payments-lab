@@ -12,4 +12,5 @@ One file per slice: `SN-name.md`. Fixed structure, from section 6 of PROMPT-MAES
 ## La pregunta que me haría un entrevistador hostil
 ```
 
-Written by Lautaro. The agent only criticises them.
+This is the artifact that has to survive the blackboard test: 90 seconds, no code on
+screen. If the slice cannot be explained from this page alone, the page is wrong.

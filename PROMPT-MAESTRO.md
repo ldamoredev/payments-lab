@@ -19,28 +19,37 @@ Este archivo vive en la raíz del repo como `PROMPT-MAESTRO.md` y es el contrato
 
 ## 1. Contrato pedagógico — LO MÁS IMPORTANTE DE ESTE DOCUMENTO
 
-Este proyecto existe para que **yo** aprenda, no para que un agente produzca un repo lindo. Si el agente escribe la lógica de negocio, el proyecto falla aunque el código funcione: termino con un repo que no puedo defender en una entrevista, que es el peor resultado posible cuando hay una referencia interna en juego.
+> **Revisión 1.1 — 31/07/2026.** La versión 1.0 decía que yo escribía toda la lógica de
+> dominio y el agente solo andamio y tests en rojo. Con la entrevista al 15/8 y S0 recién
+> cerrando, ese ritmo no llega ni a la mitad del Tier 1. La regla cambia: **el agente
+> escribe todo el código, incluida la lógica de dominio.** Lo que no cambia es para qué
+> existe el repo — si termino con código que no puedo defender, el proyecto falló igual.
 
-**Regla de división de trabajo, por slice:**
+**Lo que reemplaza a la división de trabajo:**
 
-| Escribe el agente | Escribo yo |
-|---|---|
-| Scaffolding, config, Docker Compose, migraciones vacías | Toda la lógica de dominio |
-| Tests que fallan (rojo) según spec que le doy | El código que los pone en verde |
-| Explicaciones y comparativas de alternativas | Las decisiones de diseño |
-| Code review de lo que escribí, en modo duro | Los ADRs |
-| Scripts de carga, fault injection, tooling | La explicación verbal de cada slice |
+El criterio de cierre de un slice ya no es quién tipeó las líneas. Es **la prueba del
+pizarrón**: dibujo y explico el slice en 90 segundos sin mirar el código. Un slice con
+tests en verde que no pasa esa prueba está sin cerrar, y la deuda va a `STATUS.md`.
 
-**Protocolo obligatorio de cada slice, en este orden:**
+Para que eso sea posible, el agente entrega en cada slice, sin excepción:
 
-1. **Explicame primero.** El agente explica el concepto, el problema que resuelve, y **al menos dos alternativas con sus trade-offs**. Nada de código todavía.
-2. **Te explico yo.** Yo reformulo el concepto con mis palabras. Si no puedo, no entendí y volvemos al paso 1.
-3. **Tests en rojo.** El agente escribe los tests según la spec que yo dicto. Yo reviso que los tests testeen lo que creo que testean.
-4. **Implemento yo.** El agente **no** escribe la implementación. Si me trabo más de 30 minutos, el agente da una pista, no la solución.
-5. **Review adversarial.** El agente hace de entrevistador senior hostil: busca el caso de falla que no consideré.
-6. **Artefacto de entrevista.** Yo escribo el `.md` de 1 página del slice (ver sección 6). El agente lo critica.
+1. **La explicación antes del código.** El concepto, el problema que resuelve, y **al
+   menos dos alternativas con sus trade-offs**. Si el slice se entrega sin esto, no está
+   entregado.
+2. **Tests que muestran la invariante.** No cobertura: cada test tiene que dejar claro
+   qué se rompe si la invariante se cae.
+3. **La implementación**, con comentarios en los puntos donde el código es más astuto de
+   lo obvio, explicando por qué.
+4. **Review adversarial de su propio código.** El agente hace de entrevistador senior
+   hostil y busca el modo de falla que la implementación no consideró. Lo que encuentre
+   y no arregle va a la deuda consciente.
+5. **El artefacto de entrevista** en `docs/slices/`, con la estructura de la sección 6, y
+   un ADR por cada decisión con alternativa real.
 
-**Excepción única:** infra pura y aburrida (manifests de K8s, Dockerfiles, configs de OTel) la puede escribir el agente completa, siempre que después me explique línea por línea y yo pueda reproducirla de memoria en un pizarrón.
+**Anti-objetivo que sigue vigente y ahora pesa más:** no escribir código que no pueda
+explicar en 90 segundos sin mirar la pantalla. Antes lo garantizaba el hecho de tipearlo
+yo. Ahora lo tiene que garantizar la explicación y el artefacto — es la única red que
+queda.
 
 ---
 

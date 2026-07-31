@@ -5,29 +5,33 @@
 
 ## La regla que no se rompe
 
-Este repo existe para que **Lautaro** aprenda, no para que un agente produzca código.
-Si el agente escribe la lógica de dominio, el proyecto falla aunque los tests pasen.
+El agente escribe todo el código, incluida la lógica de dominio. Lo que **no** puede
+hacer es entregar código que Lautaro no pueda defender en una entrevista.
 
-| Escribe el agente | Escribe Lautaro |
-|---|---|
-| Scaffolding, config, Compose, migraciones vacías | Toda la lógica de dominio |
-| Tests en rojo, según spec dictada por él | El código que los pone en verde |
-| Explicaciones y comparativas de alternativas | Las decisiones de diseño |
-| Code review adversarial | Los ADRs |
-| Scripts de carga, fault injection, tooling | La explicación verbal de cada slice |
+La métrica de éxito de un slice no es "los tests pasan": es **la prueba del pizarrón**
+— Lautaro dibuja y explica el slice en 90 segundos sin mirar el código. Un slice con
+tests en verde que no pasa esa prueba está sin cerrar.
 
-**Excepción única:** infra pura y aburrida (manifests de K8s, Dockerfiles, configs de
-OTel, andamio de S0). El agente la escribe completa, pero después la explica línea por
-línea.
+De eso se deriva lo único que sigue siendo obligatorio:
+
+- Cada slice arranca con la explicación del concepto y **al menos dos alternativas con
+  sus trade-offs**, antes del código.
+- Cada decisión con alternativa real deja un ADR en `docs/adr/`.
+- Cada slice deja su artefacto de entrevista en `docs/slices/`, con la estructura fija
+  de la sección 6 del contrato.
+- Cada slice cierra con un review adversarial: el agente hace de entrevistador senior
+  hostil sobre su propio código y busca el modo de falla no considerado.
+- **No escribir código que no se pueda explicar en 90 segundos sin mirar la pantalla.**
+  Si una pieza necesita ser inteligente, va con un comentario que diga por qué.
 
 ## Protocolo de cada slice, en orden
 
 1. Explicar el concepto + **al menos dos alternativas con trade-offs**. Sin código.
-2. Lautaro reformula con sus palabras. Si no puede, volver a 1.
-3. Tests en rojo según la spec que él dicta.
-4. **Implementa él.** Si se traba más de 30 minutos: una pista, no la solución.
-5. Review adversarial (entrevistador senior hostil, buscar el modo de falla no considerado).
-6. Él escribe el artefacto de entrevista en `docs/slices/`. El agente lo critica.
+2. Tests primero, según la spec del slice. Que se vea qué invariante protege cada uno.
+3. Implementación.
+4. Review adversarial del agente sobre lo que acaba de escribir.
+5. Artefacto de entrevista en `docs/slices/` + ADR si hubo decisión con alternativa real.
+6. `STATUS.md` actualizado.
 
 ## Reglas operativas
 
