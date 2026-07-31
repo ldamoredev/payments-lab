@@ -1,17 +1,26 @@
 # STATUS — payments-lab
-Actualizado: 2026-07-28
+Actualizado: 2026-07-31
 
 ## Slice actual
-S0 — andamio | sesión 1 de 2 | estado: review — falta que me lo expliquen archivo por
-archivo y contestar las tres preguntas de verificación
+S1 — money | sesión 1 de 2 | estado: artefacto — código y tests cerrados, falta la
+prueba del pizarrón
 
 ## Slices cerrados
-- [ ] S0 — andamio
-- [ ] S1 — money
+- [x] S0 — andamio (1 sesión) — artefacto: no aplica, es infra
+- [x] S1 — money (1 sesión) — artefacto: sí, `docs/slices/S1-money.md` + ADR 0001 y 0002
 - [ ] S2 — ledger de doble entrada
 - [ ] S3 — idempotency keys
 - [ ] S4 — transactional outbox
 - [ ] S5 — consumidor idempotente, retries y DLQ
+
+## Cambio de contrato — 31/07/2026
+El contrato pedagógico (sección 1 del `PROMPT-MAESTRO.md`) decía que yo escribía toda la
+lógica de dominio y el agente solo andamio y tests en rojo. **Se cambió: ahora el agente
+escribe todo el código.** Motivo: con la entrevista al 15/8 y S0 recién cerrando, ese
+ritmo no llegaba ni a la mitad del Tier 1. Lo que reemplaza a la regla es el criterio de
+cierre: **prueba del pizarrón** (dibujar y explicar el slice en 90 segundos sin mirar el
+código) + explicación con dos alternativas antes del código + ADR + artefacto de
+entrevista. Actualizado en `PROMPT-MAESTRO.md` §1, `CLAUDE.md` y `AGENTS.md`.
 
 ## Decisiones abiertas
 - **TypeScript 5.9.3 vs 7.0.2.** Pinneé 5.9.3. TS 7 (compilador nativo en Go) es `latest`
@@ -28,13 +37,15 @@ archivo y contestar las tres preguntas de verificación
   esbuild nunca emitió `design:paramtypes`. Vite 8 transpila con Oxc, que sí lee
   `emitDecoratorMetadata` del tsconfig. Medido, no asumido: apagando esa flag,
   `di-metadata.spec.ts` se pone en rojo. Dos dependencias menos.
+- **S0 nunca se verificó contra Docker prendido.** `pnpm compose:up` y el test de
+  Testcontainers (`database.integration.spec.ts`) no corrieron todavía: el daemon estaba
+  apagado. La suite unitaria sí está en verde. Es lo primero de la próxima sesión.
 
 ## Deuda consciente
 - `apps/ledger`, `apps/outbox-relay`, `apps/settlement-worker`, `apps/psp-simulator` y
   `packages/contracts` existen como directorios con un README que dice en qué slice se
   crean, pero **no son workspaces todavía**. Crear cinco packages vacíos que no compilan
   nada es peso muerto en el install.
-- `packages/money` es un package real pero no exporta nada. Se llena en S1.
 - `0001_baseline.sql` no crea ni una tabla de dominio, a propósito: solo fija el
   timezone de la base en UTC. `schema_migrations` la bootstrapea el runner, porque
   0001 no puede registrarse a sí misma en una tabla que todavía no existe.
@@ -50,6 +61,29 @@ archivo y contestar las tres preguntas de verificación
 - `pnpm migrate` imprime ".env not found" dos veces si no existe `.env` (tsx reenvía el
   flag al proceso hijo). Ruido cosmético, no lo toqué.
 
+### De S1
+- **`Money` no es serializable a JSON.** `JSON.stringify` tira `TypeError` sobre un
+  `bigint`. La frontera HTTP y la del broker tienen que convertir a mano
+  (`toMinorUnitsString` + campo `currency` aparte). Es el costo consciente del ADR 0001
+  y se paga en los DTOs de S3.
+- **Nada valida que el monto entre en un `BIGINT` de Postgres** (±9,22·10¹⁸). En memoria
+  un `bigint` no desborda; el `INSERT` de S2 sí. El chequeo va en la columna, no en el
+  value object, pero todavía no está escrito.
+- **El modo de redondeo no queda registrado en ningún lado.** Dos corridas con modos
+  distintos producen postings distintos y el ledger no los distingue. Si S13 tiene que
+  reconstruir una disputa de fees, el modo tiene que ser parte de la regla persistida.
+- **Aplicar dos `Rate` seguidos redondea dos veces** y el tipo no lo impide.
+  `composeRates` es la salida, pero es una convención, no una garantía. ADR 0002.
+- **`allocate` reparte el resto siempre a los primeros.** Determinístico (necesario para
+  que un retry produzca los mismos postings), injusto entre repartos repetidos. Rotar
+  requeriría estado persistido y un value object no lo puede tener.
+- `equals` devuelve `false` entre monedas distintas en vez de tirar, a diferencia de
+  `add`/`compare` que tiran `CurrencyMismatchError`. Es intencional (preguntar si dos
+  cosas son iguales siempre tiene respuesta) pero es una asimetría de API.
+- El registro de monedas es una tabla hardcodeada de 11 códigos. Agregar una moneda es
+  un cambio de código, lo cual para el lab es una feature: nadie la agrega sin declarar
+  el exponente.
+
 ## Preguntas que todavía no sé contestar
 - ¿Por qué el transporte Kafka de `@nestjs/microservices` corre sobre `kafkajs` y qué
   rompe exactamente si lo uso en el camino del ledger?
@@ -62,7 +96,13 @@ archivo y contestar las tres preguntas de verificación
   standby? ¿Qué parte es serializada exactamente?
 - ¿Qué garantiza el idempotent producer de Kafka y qué NO garantiza cuando hay un PSP
   externo del otro lado?
+- **Nueva (S1):** si el PSP me devuelve el monto como decimal en JSON (`"12.34"`), ¿en
+  qué punto exacto lo convierto, y qué hago si el exponente que él asume no coincide con
+  el que tengo en la tabla? La conciliación de S13 vive o muere en esa respuesta.
+- **Nueva (S1):** ¿cómo se modela una conversión FX en el ledger sin que la transacción
+  deje de sumar cero, si las dos patas están en monedas distintas? La invariante de suma
+  cero es *por moneda*, así que hace falta una cuenta de posición de cambio. Eso es S2.
 
 ## Próxima sesión
-Cerrar S0: correr `pnpm compose:up` con Docker prendido, verificar el test de
-Testcontainers en verde, y que me expliquen el andamio archivo por archivo.
+Levantar Docker, correr `pnpm compose:up` y el test de Testcontainers para cerrar la
+verificación pendiente de S0, y arrancar S2 (ledger de doble entrada).
