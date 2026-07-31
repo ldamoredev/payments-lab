@@ -74,6 +74,15 @@ queda.
 
 Estas decisiones ya están tomadas. No se reabren sin un ADR.
 
+### Estilo de código: orientado a objetos, sin excepciones
+**Agregado el 31/07/2026, después de reescribir `packages/money` entero. Vale para todos los agentes y para todos los slices que vienen. Autoridad: ADR 0003.**
+
+Todo el dominio se escribe orientado a objetos. No es preferencia de estilo: la arquitectura de este repo es de tres capas con value objects y entidades, y un package escrito en otro paradigma vuelve inconsistente al tipo del que dependen todos los slices siguientes. En concreto: clases con comportamiento y nada de modelo anémico (`money.add(other)`, nunca `add(money, other)`); estado privado o `readonly`, value objects congelados, cada operación devuelve una instancia nueva; constructores privados con factories estáticas, para que toda instancia que existe haya pasado por una validación; polimorfismo en vez de `switch` sobre un tag, así una variante nueva es una subclase y no una rama más; un método `parse` explícito por clase como frontera para los datos sin tipar (fila de Postgres, body JSON, header de mensaje); y excepciones como clases de dominio con una raíz por package, nunca `throw new Error('...')` pelado.
+
+Hay un beneficio concreto además de la consistencia, y es material para la entrevista: con métodos, el receptor fija el parámetro de tipo de la moneda, así que `usd.add(ars)` no compila. La versión con funciones sueltas infiere de los dos argumentos, ensancha a `'USD' | 'ARS'` y necesita un `NoInfer<>` en cada segundo parámetro para lograr lo mismo. **La forma OO necesita menos trucos para ser segura.**
+
+**Único lugar donde no aplica:** infra y tooling puro — configs, scripts de migración, manifests de K8s, `docker-compose`. Ahí manda lo idiomático de la herramienta.
+
 ### Runtime y framework
 - **Node LTS + TypeScript strict + NestJS 11.1.x.** Pinneado. NestJS v12 está en prerelease bajo el tag `next` (migración completa a ESM, Vitest en lugar de Jest, oxlint en lugar de ESLint, Rspack en lugar de webpack), apuntado a Q3 2026. **No migrar a v12 durante el bootcamp**: es ruido de toolchain que no enseña nada de pagos. Sí saber que existe y por qué — es una pregunta razonable de entrevista.
 - **Vitest** para tests, aunque v11 traiga Jest por defecto. Ya lo uso y es hacia donde va el framework.
